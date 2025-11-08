@@ -2,33 +2,37 @@ import { useState, useRef, useEffect } from "react";
 
 function App() {
   const [messages, setMessages] = useState([
-    { from: "bot", text: "Welcome! Let's get started. What is your name?" }
+    { from: "bot", text: "Please write 'hello' to start the conversation." }
   ]);
   const [input, setInput] = useState("");
-  const [pan, setPan] = useState("");
-  const [panResult, setPanResult] = useState(null);
   const chatContainer = useRef(null);
   const user_id = "demo-user";
 
+  // Auto-scroll chat
   useEffect(() => {
     if (chatContainer.current) {
       chatContainer.current.scrollTop = chatContainer.current.scrollHeight;
     }
   }, [messages]);
 
+  // Send message handler
   const sendMessage = async (e) => {
     e.preventDefault();
     if (!input.trim()) return;
+
     const userMsg = input;
     setMessages((prev) => [...prev, { from: "user", text: userMsg }]);
     setInput("");
+
     try {
       const res = await fetch("http://localhost:8000/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: userMsg, user_id })
       });
+
       if (!res.ok) throw new Error("Network error");
+
       const data = await res.json();
       setMessages((prev) => [...prev, { from: "bot", text: data.message }]);
     } catch (error) {
@@ -36,22 +40,6 @@ function App() {
         ...prev,
         { from: "bot", text: "Error contacting chatbot." }
       ]);
-    }
-  };
-
-  // ✅ PAN Verification Function
-  const verifyPAN = async () => {
-    if (!pan.trim()) return alert("Please enter a PAN number.");
-    try {
-      const res = await fetch("http://localhost:8000/verify-pan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pan_number: pan })
-      });
-      const data = await res.json();
-      setPanResult(data);
-    } catch (err) {
-      setPanResult({ success: false, message: "Server error" });
     }
   };
 
@@ -74,7 +62,9 @@ function App() {
           {messages.map((msg, i) => (
             <div
               key={i}
-              className={msg.from === "user" ? "flex justify-end" : "flex justify-start"}
+              className={
+                msg.from === "user" ? "flex justify-end" : "flex justify-start"
+              }
             >
               <div
                 className={
@@ -110,56 +100,6 @@ function App() {
             Send
           </button>
         </form>
-      </div>
-
-      {/* PAN Verification Section */}
-      <div className="w-full max-w-md mt-6 bg-white rounded-xl shadow-lg p-4">
-        <h2 className="text-lg font-semibold mb-3 text-center text-blue-700">
-          🔍 PAN Card Verification
-        </h2>
-        <div className="flex gap-2 mb-3">
-          <input
-            type="text"
-            value={pan}
-            onChange={(e) => {
-              setPan(e.target.value);
-              setPanResult(null); // Clear previous result on input change
-            }}
-            placeholder="Enter PAN Number (e.g. ABCDE1234F)"
-            className="flex-1 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring focus:ring-blue-200"
-          />
-          <button
-            onClick={verifyPAN}
-            className="bg-green-600 hover:bg-green-700 text-white font-semibold px-4 py-2 rounded-lg transition"
-          >
-            Verify
-          </button>
-        </div>
-
-        {/* PAN Result Display */}
-        {panResult && (
-          <div
-            className={`p-3 rounded-lg text-sm ${
-              panResult.success
-                ? "bg-green-100 text-green-800"
-                : "bg-red-100 text-red-800"
-            }`}
-          >
-            {panResult.success ? (
-              <>
-                ✅ <strong>PAN Verified!</strong>
-                <br />
-                <strong>PAN:</strong> {panResult.pan_number}
-                <br />
-                <strong>Message:</strong> {panResult.message}
-              </>
-            ) : (
-              <>
-                ❌ <strong>Verification Failed:</strong> {panResult.message}
-              </>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );
