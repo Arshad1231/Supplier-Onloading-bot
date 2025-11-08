@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+PyPDF2
+pytesseract
+pillow
+google-generativeai
+langgraph
+sqlalchemy
+pandas
