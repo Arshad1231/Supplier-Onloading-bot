@@ -8,3 +8,4 @@ google-generativeai
 langgraph
 sqlalchemy
 pandas
+requests

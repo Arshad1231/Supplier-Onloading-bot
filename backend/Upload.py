@@ -8,7 +8,10 @@ import string
 import os
 from dotenv import load_dotenv
 import google.generativeai as genai
-import json
+import json 
+import requests
+import uuid
+from fastapi import HTTPException
 
 # =========================
 # 🔹 FastAPI & Configuration
@@ -274,3 +277,74 @@ async def chat(msg: ChatMessage):
 
     user_states[uid] = {"step": "main_menu"}
     return ChatResponse(message=main_prompt)
+
+# =========================
+# 🔹 PAN Verification Integration (Sandbox) — API Key Only
+# =========================
+
+class PANRequest(BaseModel):
+    pan_number: str
+
+SANDBOX_BASE_URL = "https://api.sandbox.co.in"  # Base URL for Sandbox
+SANDBOX_API_KEY = os.getenv("SANDBOX_API_KEY")  # Add to your .env file
+if not SANDBOX_API_KEY:
+    raise RuntimeError("SANDBOX_API_KEY not found in .env")
+
+# =========================
+# 🔹 Verify PAN Endpoint
+# =========================
+@app.post("/verify-pan")
+def verify_pan_with_gemini(request: PANRequest):
+    pan = request.pan_number.strip().upper()
+
+    # Step 1: PAN format check before Gemini call
+    if len(pan) != 10:
+        raise HTTPException(status_code=400, detail="PAN Number must be 10 characters")
+
+    # Step 2: Ask Gemini to validate PAN
+    prompt = f"""
+    You are a PAN verification system. 
+    Check if the following PAN is valid according to Indian PAN rules:
+
+    PAN: "{pan}"
+
+    Rules:
+    - Must be exactly 10 characters
+    - First 5 characters letters (A-Z)
+    - Next 4 characters digits (0-9)
+    - Last character a letter (A-Z)
+
+    Respond ONLY in JSON:
+    {{
+        "valid": true or false,
+        "message": "Short reason or error message if invalid"
+    }}
+    """
+
+    try:
+        model = genai.GenerativeModel("gemini-2.5-flash")
+        response = model.generate_content(prompt)
+        text = response.text.strip()
+
+        # Parse JSON from Gemini
+        start = text.find("{")
+        end = text.rfind("}") + 1
+        if start == -1 or end == -1:
+            raise HTTPException(status_code=500, detail="Gemini returned invalid response")
+
+        data = json.loads(text[start:end])
+
+        if data.get("valid", False):
+            return {
+                "success": True,
+                "message": "PAN verified successfully",
+                "pan_number": pan
+            }
+        else:
+            return {
+                "success": False,
+                "message": data.get("message", "PAN is invalid")
+            }
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gemini PAN validation error: {str(e)}")
